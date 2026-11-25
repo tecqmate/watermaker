@@ -116,7 +116,7 @@ class Job:
             return [], exc
 
         if not inputs:
-            return [], ValueError("no supported image or video inputs found")
+            return [], ValueError("no input files found")
 
         results: list[Result] = []
         failures: list[Exception] = []
@@ -159,6 +159,11 @@ class Job:
 
     def output_filename(self, input_path: str) -> str:
         path = Path(input_path)
+
+        # Non-media files are copied verbatim, so they keep their original name.
+        if media_type(input_path) == 0:
+            return path.name
+
         ext = path.suffix
         name = path.stem
         pattern = self.output_pattern
@@ -204,8 +209,6 @@ class Job:
                 raise FileNotFoundError(f"input {path!r}: no such file")
             if not p.is_file():
                 raise ValueError(f"input {path!r} is not a regular file")
-            if media_type(path) == 0:
-                raise ValueError(f"unsupported input file: {path}")
             found.append(path)
             print(f"Found path: {path}")
 
@@ -220,7 +223,7 @@ class Job:
 
             iterator = root.rglob("*") if self.recursive else root.iterdir()
             for entry in iterator:
-                if entry.is_file() and media_type(str(entry)) != 0:
+                if entry.is_file():
                     found.append(str(entry))
 
         unique = sorted({str(Path(path).resolve()) for path in found})
@@ -236,7 +239,9 @@ class Job:
 
         kind = media_type(input_path)
         if not kind:
-            raise ValueError("unsupported media type")
+            print(f"Copying file: {input_path} -> {output}")
+            shutil.copy2(input_path, output)
+            return
 
         graph = FilterGraph()
         if kind == MediaType.IMAGE:
