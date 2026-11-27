@@ -12,7 +12,7 @@ y_top = f"h*0.05 + cos(t*{freq})*{amp}"
 x_bottom = f"(w-text_w)/2 + cos(t*{freq})*{amp}"
 bottom_amp = mediapipeline.rand_int(5, 9)
 bottom_freq = mediapipeline.rand_int(3, 9)
-y_bottom = f"h*0.92 + sin(t*{bottom_amp})*{bottom_freq}"
+y_bottom = f"(h-text_h) + sin(t*{bottom_amp})*{bottom_freq}"
 
 depth = "+7"
 font_size = "w*0.055"
