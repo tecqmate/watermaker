@@ -8,6 +8,8 @@ Python API (`mediapipeline.py`) and ready-to-run CLI scripts.
 - Python 3.13+ (uses `ExceptionGroup` and `os.process_cpu_count()`)
 - `ffmpeg` and `ffprobe` on `PATH`
 - Pillow (only needed for prerendered text overlays): `pip install pillow`
+- `tkinter` for the GUI (included with Python on Windows; on Linux install
+  `python3-tk`)
 
 ## Scripts
 
@@ -90,6 +92,21 @@ All CLIs support:
 
 Running without arguments is safe: failures are logged to stderr and the
 process exits with status 1. `Ctrl+C` terminates active ffmpeg children.
+
+## GUI
+
+A tkinter front-end for the four CLIs is included:
+
+```powershell
+python gui.py
+```
+
+Add files and folders to the input list, pick an operation, then use
+**Preview command** to check the generated command line before **Run**.
+Operation-specific and common options (output directory, workers, recursion,
+dry run, and so on) are exposed as controls. Jobs run on a worker thread so the
+window stays responsive; **Cancel** terminates the active process and its
+ffmpeg children. Output is streamed into the log panel.
 
 ## Python API
 

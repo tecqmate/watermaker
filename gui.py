@@ -13,6 +13,7 @@ import queue
 import subprocess
 import sys
 import threading
+import webbrowser
 from pathlib import Path
 from typing import Any
 
@@ -141,6 +142,7 @@ def build_commands(
 
     if operation == "Concat":
         args = base + list(paths)
+        add_value(args, "--output", opts.get("output"))
         add_value(args, "--output-dir", opts.get("output_dir"))
         add_value(args, "--crf", opts.get("crf"))
         add_value(args, "--preset", opts.get("preset"))
@@ -238,6 +240,7 @@ class App:
                 "preset": tk.StringVar(value=mp.DEFAULT_PRESET),
             },
             "Concat": {
+                "output": tk.StringVar(value=""),
                 "crf": tk.StringVar(value=mp.DEFAULT_CRF),
                 "preset": tk.StringVar(value=mp.DEFAULT_PRESET),
                 "reencode": tk.BooleanVar(value=False),
@@ -415,6 +418,13 @@ class App:
                     ttk.Checkbutton(frame, text=label, variable=vars_[key]).grid(
                         row=0, column=col, sticky="w", padx=(0, 10)
                     )
+                ttk.Label(frame, text="Output file:").grid(
+                    row=1, column=0, sticky="w", pady=(6, 0)
+                )
+                ttk.Entry(frame, textvariable=vars_["output"], width=32).grid(
+                    row=1, column=1, columnspan=3, sticky="w",
+                    padx=(4, 0), pady=(6, 0)
+                )
             elif name == "Convert":
                 for col, (label, key, width) in enumerate((
                     ("Format", "format", 14),
@@ -447,7 +457,7 @@ class App:
                     values=["auto", "copy", "accurate"], state="readonly", width=10,
                 ).grid(row=1, column=1, sticky="w", padx=(4, 0), pady=(6, 0))
 
-            crf_row = 1 if name in {"Watermark", "Concat", "Convert"} else 2
+            crf_row = 1 if name in {"Watermark", "Convert"} else 2
             if "crf" in vars_:
                 ttk.Label(frame, text="CRF:").grid(row=crf_row, column=0, sticky="w")
                 ttk.Entry(frame, textvariable=vars_["crf"], width=8).grid(
@@ -457,7 +467,6 @@ class App:
                 ttk.Entry(frame, textvariable=vars_["preset"], width=14).grid(
                     row=crf_row, column=3, sticky="w", padx=(4, 0)
                 )
-                _ = crf, preset  # keep defaults visible when frames are rebuilt
             self.frames[name] = frame
 
     # ------------------------------------------------------------ UI helpers
@@ -527,7 +536,10 @@ class App:
             messagebox.showinfo("Output folder", f"Folder does not exist yet:\n{path}")
             return
         try:
-            os.startfile(str(path))  # type: ignore[attr-defined]
+            if sys.platform == "win32":
+                os.startfile(str(path))  # type: ignore[attr-defined]
+            else:
+                webbrowser.open(path.as_uri())
         except Exception as exc:
             messagebox.showerror("Output folder", str(exc))
 
@@ -593,7 +605,7 @@ class App:
             for line in proc.stdout:
                 if self.cancel_event.is_set() and proc.poll() is None:
                     self.q.put(("log", "Cancelling...\n"))
-                    proc.terminate()
+                    terminate_process_tree(proc)
                     break
                 self.q.put(("log", line))
             exit_code = proc.wait()
@@ -615,7 +627,7 @@ class App:
             proc = self.proc
         if proc is not None and proc.poll() is None:
             try:
-                proc.terminate()
+                terminate_process_tree(proc)
             except Exception:
                 pass
         self._append_log("Cancel requested\n")
