@@ -1,0 +1,16 @@
+{
+  "name": "devansh",
+  "vars": {"url": " youtube.com/@its-devansh-sharma "},
+  "defaults": {"t": {"font_size_expr": "w*0.055", "prerender": true}},
+  "steps": [
+    {"m": {}},
+    {"t": {
+      "value": ["{url}", " Subscribe "],
+      "x": ["{center_x} + sin(t*{freq})*{amp}", "{center_x} + cos(t*{freq})*{amp}"],
+      "y": ["h*0.05 + cos(t*{freq})*{amp}", "h*0.92 + sin(t*{bottom_amp})*{bottom_freq}"],
+      "color": ["black", "white"],
+      "box_color": [["#ece8a9", "#ffd119e6"], ["#ed8d8d", "#eb1e1e"]],
+      "shadow": 7
+    }}
+  ]
+}

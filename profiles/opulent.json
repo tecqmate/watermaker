@@ -1,0 +1,17 @@
+{
+  "name": "opulent",
+  "recursive": true,
+  "prefix": "opulent",
+  "use_pattern": true,
+  "vars": {"text": " Opulent Horology "},
+  "defaults": {"t": {"font_size_expr": "w*0.02"}},
+  "steps": [
+    {"s": {}},
+    {"t": {
+      "grid": [["text_w", "{center_x}", "w-text_w*2"], ["h*0.02", "(h-text_h)/2", "h-text_h*2"]],
+      "value": "{grid3}",
+      "order": "row"
+    }},
+    {"l": {"path": "opulent-horology-logos/logo.png", "scale": "0.28"}}
+  ]
+}

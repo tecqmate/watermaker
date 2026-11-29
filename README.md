@@ -27,9 +27,124 @@ python devansh.py --workers 0 --skip-existing
 python watermark.py --brand baggance --dry-run
 ```
 
-Available presets: `arvind`, `baggance`, `devansh`, `fashluxee`, `mobile`,
-`opulent`, `replica`, `tecqmate`. The brand-specific scripts are thin wrappers
-around `watermark.py`; shared configs live in `brand.py`.
+Available presets come from the JSON files in `profiles/` (see
+[Profiles](#profiles)). Both `watermark.py --brand <name>` and the GUI's brand
+dropdown read that directory. The brand-specific scripts are thin wrappers
+around `watermark.py`.
+
+### Profiles
+
+Profiles are plain JSON files in `profiles/`; the file name is the `--brand`
+value. The Python CLI and an external GUI (for example VB6) read the same
+files, so adding a profile needs **no Python code changes**:
+
+1. Copy an existing `profiles/*.json` to `profiles/mybrand.json`.
+2. Change `name`, `prefix`, `recursive`, `use_pattern`, and the `steps`.
+3. Restart the GUI or CLI so it re-scans the directory.
+
+**Shared config:** `profile_defaults.json` at the repository root holds the
+`defaults`, `vars`, and `random` values common to every profile. A profile may
+override any of them, and a step may override a profile default. Nothing needs
+to be repeated across files. Typical shared entries are the font, box width and
+colours, the mobile/square/logo geometry, and the animated random ranges.
+
+Profiles use a deliberately compact format — write each field only once. A
+step is a single-key object; the key is the step type (`c` Canvas, `s` Square,
+`m` Mobile, `t` Text, `l` Logo — full names also work). Fields equal to a
+default are omitted, so the common mobile step is just `{"m": {}}`:
+
+```json
+{
+  "name": "mybrand",
+  "defaults": {"t": {"font_size_expr": "w*0.05"}},
+  "steps": [
+    {"m": {}},
+    {"t": {"value": " hello ", "x": "20", "y": "h-40"}}
+  ]
+}
+```
+
+**Variables.** `vars` are named strings referenced as `{name}` anywhere — in
+steps, grid axes, other vars, and even whole cell matrices. `vars` and `random`
+are merged from the shared config into each profile:
+
+```json
+{
+  "vars": {"url": " youtube.com/@mychannel "},
+  "steps": [{"t": {"value": "{url}", "x": "{center_x}", "y": "h*0.05"}}]
+}
+```
+`{center_x}`, `{phone}` and `{grid3}` are already defined centrally, as are
+`{amp}`, `{freq}`, `{bottom_amp}` and `{bottom_freq}` (inclusive `[min, max]`
+ranges resolved with `rand_int` at load time). A profile overrides any of them:
+fashluxee sets `"vars": {"phone": " +919503021689 "}` because its number
+differs, then writes `"value": "{phone}"` like the other profiles.
+
+**Arrays instead of repeated steps.** Any field may be an array; the step
+expands into one step per item (arrays are zipped, scalars are copied):
+
+```json
+{"t": {"value": " sale ", "x": ["20", "w-100"], "y": ["20", "h-40"]}}
+```
+That produces two text steps at `(20, 20)` and `(w-100, h-40)`.
+
+**Not a grid? Use point lists.** `at` expands one step into arbitrary
+`[value, x, y]` points; all other fields (font, colour, box, shadow) are shared:
+
+```json
+{"t": {"at": [
+  ["{phone}", "{center_x}", "h*0.02"],
+  ["{text}", "20", "h-40"]
+]}}
+```
+Rows can also be objects (to set extra fields per point) or a compact string
+`"{phone}|{center_x}|h*0.02\n{text}|20|h-40"`. `order: "reverse"` or
+`order: [1, 0]` reorders rows — and the same works on zipped arrays.
+
+**Shadow pairs.** `"shadow": N` emits an offset copy (`+N` on x and y) followed
+by the base copy for every entry — the common outline/drop-shadow pattern:
+
+```json
+{"t": {
+  "value": " sale ",
+  "box_color": [["black@1", "yellow"]],
+  "shadow": 7
+}}
+```
+
+**Coordinate grid + cell matrix.** Use `grid: [xs, ys]` for a cartesian layout.
+A plain 1-D field array of length `len(ys)` is indexed by y. For per-cell
+control use a matrix: a nested array, or a compact string where `\t`/`|`
+separate columns and `\n`/`;` separate rows. Matrices are indexed `[y][x]`:
+
+```json
+{
+  "vars": {"text": " Brand "},
+  "steps": [{
+    "t": {
+      "grid": [["text_w", "{center_x}", "w-text_w*2"],
+               ["h*0.02", "(h-text_h)/2", "h-text_h*2"]],
+      "value": "{phone}\t{text}\t{phone}\n{text}\t{phone}\t{text}\n{phone}\t{text}\t{phone}",
+      "order": "row"
+    }
+  }]
+}
+```
+That places the phone number at the corners and centre, the brand text at the
+edge centres — nine steps you can rearrange by editing one string. `order`
+controls the **sequence** of those nine steps: `"column"` (default, x outer),
+`"row"` (y outer), or an explicit array of `[x, y]` cell indices listing every
+cell exactly once, e.g. `[[0,0], [1,0], [2,0], [0,1], ...]`. A `1xN` or `Nx1`
+matrix broadcasts across the other axis, and `grid: {"x": [...], "y": [...]}`
+also works. Any field (not just `value`) can be a matrix.
+
+The shipped grid profiles use the shared `{grid3}` matrix with `order: "row"`;
+override `vars.text` per profile to change the brand text. The older
+`{"type": "Text", ...}` step form is still accepted. `profiles.schema.json`
+documents the full field list.
+
+`baggance` went from 138 lines in the original verbose format to 15 with shared
+config and a matrix grid.
 
 ### Concatenate
 
@@ -107,6 +222,10 @@ Operation-specific and common options (output directory, workers, recursion,
 dry run, and so on) are exposed as controls. Jobs run on a worker thread so the
 window stays responsive; **Cancel** terminates the active process and its
 ffmpeg children. Output is streamed into the log panel.
+
+GUI state is persisted in `settings.json` (see `settings.example.json` for the
+template). Both the Python GUI and an external GUI can read or write that file;
+corrupt or missing values fall back to the template defaults.
 
 ## Python API
 

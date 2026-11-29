@@ -1,0 +1,14 @@
+{
+  "name": "arvind",
+  "defaults": {"t": {"color": "black", "font_size_expr": "w*0.025"}},
+  "steps": [
+    {"m": {}},
+    {"t": {
+      "value": " +917304164348 ",
+      "x": "w-(text_w+50)",
+      "y": "h-(text_h+30)",
+      "box_color": [["black@1", "0xffd119"]],
+      "shadow": 7
+    }}
+  ]
+}

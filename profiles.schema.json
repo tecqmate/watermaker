@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Watermaker profile (compact format)",
+  "description": "One file per profile in profiles/. The file name is the --brand value. Shared values live in ../profile_defaults.json (defaults, vars, random); a profile may override any of them. Array fields expand a step into several steps (zip, grid, or shadow pairs). Grid fields may be cell matrices; 'order' controls the step sequence.",
+  "type": "object",
+  "required": ["name", "steps"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "BrandConfig.name; may differ from the file name."
+    },
+    "recursive": {
+      "type": "boolean",
+      "default": false,
+      "description": "Scan input folders recursively unless --recursive/--no-recursive overrides it."
+    },
+    "prefix": {
+      "type": "string",
+      "default": "",
+      "description": "Output filename prefix."
+    },
+    "use_pattern": {
+      "type": "boolean",
+      "default": false,
+      "description": "Use the shared naming pattern with folder and counter."
+    },
+    "vars": {
+      "type": "object",
+      "description": "Named strings merged over profile_defaults.json; {name} is replaced anywhere in the profile, including grid axes, other vars and whole cell matrices.",
+      "additionalProperties": { "type": "string" }
+    },
+    "random": {
+      "type": "object",
+      "description": "Placeholder name to inclusive [min, max], merged over profile_defaults.json; {name} in any string is resolved at load time.",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "integer" },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "description": "Per-step-type fields merged into every step of that type before the step's own fields. Keys are the same type codes/names used in steps.",
+      "additionalProperties": { "type": "object" }
+    },
+    "steps": {
+      "type": "array",
+      "description": "Each entry is a single-key object: {\"<type>\": {<fields>}}. A step may also use the legacy {\"type\": \"<Type>\", ...} form. Any field may be an array (zipped expansion); 'at' lists free-form [value, x, y] points; 'grid': [xs, ys] generates a cartesian product; matrix fields (nested arrays or compact 'a\\tb\\nc\\td' strings) set every cell; 'order' picks the step sequence; 'shadow': N emits an offset copy then a base copy for each entry.",
+      "items": {
+        "type": "object",
+        "minProperties": 1,
+        "maxProperties": 1,
+        "additionalProperties": {
+          "type": "object",
+          "description": "Only non-default fields need to be listed. Array fields must have equal length. Inside a grid, a 1-D array is indexed by y, while a matrix (rows of cells) is indexed [y][x].",
+          "properties": {
+            "grid": {
+              "description": "Coordinate axes [xs, ys] or {\"x\": xs, \"y\": ys}. Generates len(xs)*len(ys) steps; cell order comes from 'order'.",
+              "oneOf": [
+                { "type": "array", "minItems": 1, "maxItems": 2 },
+                { "type": "object", "properties": { "x": { "type": "array" }, "y": { "type": "array" }, "order": {} } }
+              ]
+            },
+            "at": {
+              "description": "Free-form [value, x, y] points for non-grid layouts. Rows may also be objects with explicit fields, or a compact string with '|' between columns and '\\n' between rows.",
+              "oneOf": [
+                { "type": "array" },
+                { "type": "string" }
+              ]
+            },
+            "order": {
+              "description": "Grid sequence: 'column' (default), 'row', or [x, y] cell pairs. Non-grid (at/zip): 'reverse' or an array of row indices.",
+              "oneOf": [
+                { "type": "string", "enum": ["column", "col", "x", "row", "y", "reverse"] },
+                { "type": "array" }
+              ]
+            },
+            "shadow": {
+              "description": "Offset added to x and y for an offset copy emitted before each base copy. box_color may be [shadow, main] or one pair per entry.",
+              "type": ["integer", "number", "string"]
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "typeKey": {
+      "description": "Short code or full class name (case-insensitive).",
+      "enum": ["c", "canvas", "Canvas", "s", "square", "Square", "m", "mobile", "Mobile", "t", "text", "Text", "l", "logo", "Logo"]
+    },
+    "canvasFields": {
+      "type": "object",
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer" },
+        "height": { "type": "integer" },
+        "background": { "type": "string", "default": "" }
+      }
+    },
+    "squareFields": {
+      "type": "object",
+      "properties": {
+        "size": { "type": "integer", "default": 0 },
+        "margin": { "type": "integer", "default": 0 },
+        "background": { "type": "string", "default": "" }
+      }
+    },
+    "mobileFields": {
+      "type": "object",
+      "properties": {
+        "width": { "type": "integer", "default": 0 },
+        "height": { "type": "integer", "default": 0 },
+        "background": { "type": "string", "default": "" }
+      }
+    },
+    "textFields": {
+      "type": "object",
+      "required": ["value"],
+      "properties": {
+        "value": {
+          "description": "Text to draw. Inside a grid this may be a 1-D array (one value per y) or a cell matrix (nested array or compact tab/newline string).",
+          "oneOf": [{ "type": "string" }, { "type": "array" }]
+        },
+        "x": { "type": "string", "default": "" },
+        "y": { "type": "string", "default": "" },
+        "color": { "type": "string", "default": "" },
+        "font_file": { "type": "string", "default": "" },
+        "font_size": { "type": "integer", "default": 0 },
+        "font_size_expr": { "type": "string", "default": "" },
+        "box_color": { "type": "string", "default": "" },
+        "box_width": { "type": "integer", "default": 0 },
+        "prerender": { "type": "boolean", "default": false }
+      }
+    },
+    "logoFields": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "path": { "type": "string" },
+        "scale": { "type": "string", "default": "0.20" },
+        "x": { "type": "string", "default": "" },
+        "y": { "type": "string", "default": "" }
+      }
+    }
+  }
+}

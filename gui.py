@@ -22,6 +22,7 @@ from tkinter import filedialog, messagebox, ttk
 
 import brand
 import mediapipeline as mp
+import settings
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 OPERATIONS = {
@@ -220,54 +221,88 @@ class App:
         self.root.geometry("860x720")
         self.root.minsize(760, 620)
 
-        self.op_var = tk.StringVar(value=next(iter(OPERATIONS)))
-        self.common: dict[str, tk.Variable] = {
-            "output_dir": tk.StringVar(value="outputs"),
-            "workers": tk.StringVar(value="1"),
-            "threads": tk.StringVar(value="0"),
-            "timeout": tk.StringVar(value="0"),
-            "recursive": tk.BooleanVar(value=False),
-            "skip_existing": tk.BooleanVar(value=False),
-            "no_overwrite": tk.BooleanVar(value=False),
-            "dry_run": tk.BooleanVar(value=False),
-            "quiet": tk.BooleanVar(value=False),
-            "verbose": tk.BooleanVar(value=False),
+        saved = settings.load_settings()
+        self.python_exe = str(saved.get("python_exe", "python"))
+        self.project_dir = str(saved.get("project_dir", ".."))
+
+        operation = str(saved.get("operation") or next(iter(OPERATIONS)))
+        if operation not in OPERATIONS:
+            operation = next(iter(OPERATIONS))
+        self.op_var = tk.StringVar(value=operation)
+
+        common_defaults: dict[str, Any] = {
+            "output_dir": "outputs",
+            "workers": "1",
+            "threads": "0",
+            "timeout": "0",
+            "recursive": False,
+            "skip_existing": False,
+            "no_overwrite": False,
+            "dry_run": False,
+            "quiet": False,
+            "verbose": False,
         }
-        self.specific: dict[str, dict[str, tk.Variable]] = {
+        saved_common = saved.get("common", {})
+        if not isinstance(saved_common, dict):
+            saved_common = {}
+        self.common: dict[str, tk.Variable] = {}
+        for key, default in common_defaults.items():
+            value = saved_common.get(key, default)
+            if isinstance(default, bool):
+                self.common[key] = tk.BooleanVar(value=bool(value))
+            else:
+                self.common[key] = tk.StringVar(value=str(value))
+
+        specific_defaults: dict[str, dict[str, Any]] = {
             "Watermark": {
-                "brand": tk.StringVar(value="mobile"),
-                "crf": tk.StringVar(value=mp.DEFAULT_CRF),
-                "preset": tk.StringVar(value=mp.DEFAULT_PRESET),
+                "brand": "mobile",
+                "crf": mp.DEFAULT_CRF,
+                "preset": mp.DEFAULT_PRESET,
             },
             "Concat": {
-                "output": tk.StringVar(value=""),
-                "crf": tk.StringVar(value=mp.DEFAULT_CRF),
-                "preset": tk.StringVar(value=mp.DEFAULT_PRESET),
-                "reencode": tk.BooleanVar(value=False),
-                "no_auto_reencode": tk.BooleanVar(value=False),
-                "skip_checks": tk.BooleanVar(value=False),
+                "output": "",
+                "crf": mp.DEFAULT_CRF,
+                "preset": mp.DEFAULT_PRESET,
+                "reencode": False,
+                "no_auto_reencode": False,
+                "skip_checks": False,
             },
             "Convert": {
-                "format": tk.StringVar(value="h264"),
-                "ext": tk.StringVar(value=""),
-                "audio": tk.StringVar(value=mp.DEFAULT_AUDIO_CODEC),
-                "crf": tk.StringVar(value=mp.DEFAULT_CRF),
-                "preset": tk.StringVar(value=mp.DEFAULT_PRESET),
-                "hardware": tk.BooleanVar(value=False),
-                "two_pass": tk.BooleanVar(value=False),
+                "format": "h264",
+                "ext": "",
+                "audio": mp.DEFAULT_AUDIO_CODEC,
+                "crf": mp.DEFAULT_CRF,
+                "preset": mp.DEFAULT_PRESET,
+                "hardware": False,
+                "two_pass": False,
             },
             "Trim / Crop": {
-                "start": tk.StringVar(value="0"),
-                "end": tk.StringVar(value=""),
-                "duration": tk.StringVar(value=""),
-                "crop": tk.StringVar(value=""),
-                "aspect": tk.StringVar(value=""),
-                "suffix": tk.StringVar(value="-trimcrop"),
-                "crf": tk.StringVar(value=mp.DEFAULT_CRF),
-                "preset": tk.StringVar(value=mp.DEFAULT_PRESET),
-                "force_mode": tk.StringVar(value="auto"),
+                "start": "0",
+                "end": "",
+                "duration": "",
+                "crop": "",
+                "aspect": "",
+                "suffix": "-trimcrop",
+                "crf": mp.DEFAULT_CRF,
+                "preset": mp.DEFAULT_PRESET,
+                "force_mode": "auto",
             },
         }
+        saved_specific = saved.get("specific", {})
+        if not isinstance(saved_specific, dict):
+            saved_specific = {}
+        self.specific: dict[str, dict[str, tk.Variable]] = {}
+        for name, defaults in specific_defaults.items():
+            values = saved_specific.get(name, {})
+            if not isinstance(values, dict):
+                values = {}
+            self.specific[name] = {}
+            for key, default in defaults.items():
+                value = values.get(key, default)
+                if isinstance(default, bool):
+                    self.specific[name][key] = tk.BooleanVar(value=bool(value))
+                else:
+                    self.specific[name][key] = tk.StringVar(value=str(value))
 
         self.q: queue.Queue[tuple[str, Any]] = queue.Queue()
         self.proc: subprocess.Popen[str] | None = None
@@ -489,6 +524,21 @@ class App:
         })
         return opts
 
+    def _settings(self) -> dict[str, Any]:
+        """Full GUI state, persisted for any front-end that reads JSON."""
+        return {
+            "operation": self.op_var.get(),
+            "python_exe": self.python_exe,
+            "project_dir": self.project_dir,
+            "common": {key: value.get() for key, value in self.common.items()},
+            "specific": {
+                operation: {
+                    key: value.get() for key, value in variables.items()
+                }
+                for operation, variables in self.specific.items()
+            },
+        }
+
     def _commands(self) -> list[list[str]]:
         return build_commands(self.op_var.get(), self._paths(), self._options())
 
@@ -660,6 +710,10 @@ class App:
             ):
                 return
             self._cancel_job()
+        try:
+            settings.save_settings(self._settings())
+        except OSError:
+            pass
         self.root.destroy()
 
 

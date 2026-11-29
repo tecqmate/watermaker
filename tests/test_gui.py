@@ -10,6 +10,7 @@ from pathlib import Path
 from tkinter import TclError, Tk
 
 import gui
+import settings
 
 
 def options(**overrides: object) -> dict[str, object]:
@@ -150,6 +151,31 @@ class AppTests(unittest.TestCase):
                 self.assertIsInstance(app._options(), dict)
         finally:
             root.destroy()
+
+    def test_app_loads_saved_settings(self):
+        try:
+            root = Tk()
+        except TclError as exc:  # pragma: no cover - headless environments
+            self.skipTest(f"no display available: {exc}")
+        saved = settings.default_settings()
+        saved["operation"] = "Convert"
+        saved["common"]["output_dir"] = "saved-output"
+        saved["specific"]["Convert"]["format"] = "hevc"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            settings.save_settings(saved, path)
+            original_path = settings.SETTINGS_PATH
+            settings.SETTINGS_PATH = path
+            try:
+                root.withdraw()
+                app = gui.App(root)
+                self.assertEqual(app.op_var.get(), "Convert")
+                self.assertEqual(app.common["output_dir"].get(), "saved-output")
+                self.assertEqual(app.specific["Convert"]["format"].get(), "hevc")
+                self.assertEqual(app._settings()["operation"], "Convert")
+            finally:
+                settings.SETTINGS_PATH = original_path
+                root.destroy()
 
 
 if __name__ == "__main__":

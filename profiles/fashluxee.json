@@ -1,0 +1,13 @@
+{
+  "name": "fashluxee",
+  "recursive": true,
+  "prefix": "fashluxee",
+  "use_pattern": true,
+  "vars": {"phone": " +919503021689 "},
+  "defaults": {"t": {"font_size_expr": "w*0.05"}},
+  "steps": [
+    {"s": {}},
+    {"t": {"value": "{phone}", "x": "{center_x}", "y": "h*0.02"}},
+    {"l": {"path": "fashluxee-logos/fashluxee-new-logo-dark-theme.png", "scale": "0.33"}}
+  ]
+}

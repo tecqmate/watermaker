@@ -1,0 +1,52 @@
+{
+  "operation": "Watermark",
+  "python_exe": "python",
+  "project_dir": "..",
+  "common": {
+    "output_dir": "outputs",
+    "workers": "1",
+    "threads": "0",
+    "timeout": "0",
+    "recursive": false,
+    "skip_existing": false,
+    "no_overwrite": false,
+    "dry_run": false,
+    "quiet": false,
+    "verbose": false
+  },
+  "specific": {
+    "Watermark": {
+      "brand": "mobile",
+      "crf": "18",
+      "preset": "veryfast"
+    },
+    "Concat": {
+      "output": "",
+      "crf": "18",
+      "preset": "veryfast",
+      "reencode": false,
+      "no_auto_reencode": false,
+      "skip_checks": false
+    },
+    "Convert": {
+      "format": "h264",
+      "ext": "",
+      "audio": "copy",
+      "crf": "18",
+      "preset": "veryfast",
+      "hardware": false,
+      "two_pass": false
+    },
+    "Trim / Crop": {
+      "start": "0",
+      "end": "",
+      "duration": "",
+      "crop": "",
+      "aspect": "",
+      "suffix": "-trimcrop",
+      "crf": "18",
+      "preset": "veryfast",
+      "force_mode": "auto"
+    }
+  }
+}
