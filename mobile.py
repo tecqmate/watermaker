@@ -1,13 +1,8 @@
-import mediapipeline
+"""Mobile-size watermark preset. Extra args are forwarded to watermark.py."""
 
-(
-    mediapipeline.Job()
-    .add_folders("originals")
-    .set_recursive(True)
-    .use(
-        mediapipeline.Mobile(
-            background="0xffffff",
-        )
-    )
-    .run()
-)
+import sys
+
+import watermark
+
+if __name__ == "__main__":
+    raise SystemExit(watermark.main(["--brand", "mobile", *sys.argv[1:]]))
