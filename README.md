@@ -194,6 +194,22 @@ to a frame-accurate re-encode otherwise. Cropping always re-encodes.
 - `--copy` force stream copy, `--accurate` force re-encode
 - `--start`, `--end`, and `--duration` select the time range
 
+### Split
+
+```powershell
+python split.py clip.mp4 --seconds 30
+python split.py originals --minutes 2 --recursive --workers 2
+python split.py clip.mp4 -s 45 --copy
+```
+
+Splits each video into parts of `--seconds` or `--minutes`, named
+`<original_filename>_part_#_of_total.ext` (for example
+`clip_part_1_of_4.mp4` … `clip_part_4_of_4.mp4`). The number of parts is
+calculated from the probed duration, so the last part may be shorter.
+
+- Default mode re-encodes for frame-accurate cuts (`--crf`, `--preset`)
+- `--copy` uses fast stream copy; cuts happen at keyframes, so lengths are approximate
+
 ### Common flags
 
 All CLIs support:
@@ -210,7 +226,7 @@ process exits with status 1. `Ctrl+C` terminates active ffmpeg children.
 
 ## GUI
 
-A tkinter front-end for the four CLIs is included:
+A tkinter front-end for the five CLIs is included:
 
 ```powershell
 python gui.py

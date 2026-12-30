@@ -8,6 +8,7 @@ the active child process.
 
 from __future__ import annotations
 
+import math
 import os
 import queue
 import subprocess
@@ -30,6 +31,7 @@ OPERATIONS = {
     "Concat": "concat.py",
     "Convert": "convert.py",
     "Trim / Crop": "trimcrop.py",
+    "Split": "split.py",
 }
 VIDEO_TYPES = (
     ("Media files", "*.mp4 *.mov *.mkv *.avi *.webm *.m4v *.mpeg *.mpg "
@@ -178,6 +180,29 @@ def build_commands(
         _common_flags(args, opts)
         return [args]
 
+    if operation == "Split":
+        unit = str(opts.get("unit") or "seconds").strip().lower()
+        if unit not in {"seconds", "minutes"}:
+            raise ValueError("Split unit must be Seconds or Minutes")
+        raw_length = str(opts.get("length") or "").strip()
+        try:
+            length = float(raw_length)
+        except ValueError as exc:
+            raise ValueError("Split length must be a positive number") from exc
+        if not math.isfinite(length) or length <= 0:
+            raise ValueError("Split length must be a positive number")
+        args = base + list(paths) + [f"--{unit}", f"{length:g}"]
+        add_flag(args, opts.get("copy"), "--copy")
+        add_value(args, "--crf", opts.get("crf"))
+        add_value(args, "--preset", opts.get("preset"))
+        add_value(args, "--output-dir", opts.get("output_dir"))
+        add_value(args, "--workers", opts.get("workers"))
+        add_value(args, "--threads", opts.get("threads"))
+        add_value(args, "--timeout", opts.get("timeout"))
+        add_flag(args, recursive, "--recursive")
+        _common_flags(args, opts)
+        return [args]
+
     # Trim / Crop
     start = str(opts.get("start") or "").strip()
     end = str(opts.get("end") or "").strip()
@@ -286,6 +311,13 @@ class App:
                 "crf": mp.DEFAULT_CRF,
                 "preset": mp.DEFAULT_PRESET,
                 "force_mode": "auto",
+            },
+            "Split": {
+                "unit": "seconds",
+                "length": "60",
+                "copy": False,
+                "crf": mp.DEFAULT_CRF,
+                "preset": mp.DEFAULT_PRESET,
             },
         }
         saved_specific = saved.get("specific", {})
@@ -476,6 +508,19 @@ class App:
                 ttk.Checkbutton(frame, text="Two pass", variable=vars_["two_pass"]).grid(
                     row=0, column=7, sticky="w"
                 )
+            elif name == "Split":
+                ttk.Label(frame, text="Part length:").grid(row=0, column=0, sticky="w")
+                ttk.Entry(frame, textvariable=vars_["length"], width=10).grid(
+                    row=0, column=1, sticky="w", padx=(4, 8)
+                )
+                ttk.Combobox(
+                    frame, textvariable=vars_["unit"],
+                    values=["seconds", "minutes"], state="readonly", width=10,
+                ).grid(row=0, column=2, sticky="w")
+                ttk.Checkbutton(
+                    frame, text="Stream copy (fast, approximate cuts)",
+                    variable=vars_["copy"],
+                ).grid(row=0, column=3, sticky="w", padx=(10, 0))
             else:  # Trim / Crop
                 for col, (label, key, width) in enumerate((
                     ("Start", "start", 7), ("End", "end", 7),
@@ -492,7 +537,7 @@ class App:
                     values=["auto", "copy", "accurate"], state="readonly", width=10,
                 ).grid(row=1, column=1, sticky="w", padx=(4, 0), pady=(6, 0))
 
-            crf_row = 1 if name in {"Watermark", "Convert"} else 2
+            crf_row = 1 if name in {"Watermark", "Convert", "Split"} else 2
             if "crf" in vars_:
                 ttk.Label(frame, text="CRF:").grid(row=crf_row, column=0, sticky="w")
                 ttk.Entry(frame, textvariable=vars_["crf"], width=8).grid(

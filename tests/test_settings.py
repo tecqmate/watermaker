@@ -35,6 +35,7 @@ class SettingsTests(unittest.TestCase):
         self.assertNotIn("unknown", data["common"])
         self.assertEqual(data["specific"]["Convert"]["format"], "hevc")
         self.assertEqual(data["specific"]["Convert"]["crf"], "18")
+        self.assertEqual(data["specific"]["Split"]["unit"], "seconds")
         self.assertNotIn("Bogus", data["specific"])
 
     def test_save_round_trip(self):

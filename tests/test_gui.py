@@ -135,6 +135,34 @@ class BuildCommandTests(unittest.TestCase):
         self.assertIn("--no-overwrite", command)
         self.assertNotIn("--accurate", command)
 
+    def test_split_seconds_and_minutes(self):
+        with self.assertRaises(ValueError):
+            gui.build_commands("Split", ["a.mp4"], options(length="0"))
+        with self.assertRaises(ValueError):
+            gui.build_commands("Split", ["a.mp4"], options(unit="hours", length="1"))
+        with self.assertRaises(ValueError):
+            gui.build_commands("Split", ["a.mp4"], options(length="abc"))
+
+        command = gui.build_commands(
+            "Split", ["a.mp4"],
+            options(unit="seconds", length="30", copy=True, crf="20",
+                    recursive=True, workers="2"),
+        )[0]
+        self.assertEqual(command[:2], [sys.executable, str(gui.SCRIPT_DIR / "split.py")])
+        self.assertEqual(command[2], "a.mp4")
+        self.assertEqual(command[command.index("--seconds") + 1], "30")
+        self.assertNotIn("--minutes", command)
+        self.assertIn("--copy", command)
+        self.assertEqual(command[command.index("--crf") + 1], "20")
+        self.assertIn("--recursive", command)
+        self.assertEqual(command[command.index("--workers") + 1], "2")
+
+        command = gui.build_commands(
+            "Split", ["a.mp4"], options(unit="minutes", length="1.5"),
+        )[0]
+        self.assertEqual(command[command.index("--minutes") + 1], "1.5")
+        self.assertNotIn("--copy", command)
+
 
 class AppTests(unittest.TestCase):
     def test_window_and_operation_frames_build(self):

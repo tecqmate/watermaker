@@ -47,6 +47,13 @@
       "crf": "18",
       "preset": "veryfast",
       "force_mode": "auto"
+    },
+    "Split": {
+      "unit": "seconds",
+      "length": "60",
+      "copy": false,
+      "crf": "18",
+      "preset": "veryfast"
     }
   }
 }
